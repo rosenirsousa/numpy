@@ -180,14 +180,12 @@ the module.
          project('spam', 'c')
 
          py = import('python').find_installation()
-         np_dep = dependency('numpy')
 
          sources = files('spammodule.c')
 
          extension_module = py.extension_module(
            'spam',
            sources,
-           dependencies: [np_dep],
            install: true,
            subdir: 'spam'
          )
@@ -203,7 +201,6 @@ the module.
       .. code-block:: python
 
          from setuptools import setup, Extension
-         import numpy as np
 
          module1 = Extension('spam', sources=['spammodule.c'])
 
@@ -417,7 +414,7 @@ Example NumPy ufunc with multiple dtypes
    pair: ufunc; adding new
 
 We finally give an example of a full ufunc, with inner loops for
-half-floats, floats, doubles, and long doubles. As in the previous
+floats, doubles, and long doubles. As in the previous
 sections we first give the ``.c`` file and then the corresponding
 ``setup.py`` file.
 
@@ -433,7 +430,6 @@ is the primary thing that must be changed to create your own ufunc.
         #include <Python.h>
         #include "numpy/ndarraytypes.h"
         #include "numpy/ufuncobject.h"
-        #include "numpy/halffloat.h"
         #include <math.h>
 
         /*
@@ -528,39 +524,13 @@ is the primary thing that must be changed to create your own ufunc.
         }
 
 
-        static void half_float_logit(char **args, const npy_intp *dimensions,
-                                    const npy_intp *steps, void *data)
-        {
-            npy_intp i;
-            npy_intp n = dimensions[0];
-            char *in = args[0], *out = args[1];
-            npy_intp in_step = steps[0], out_step = steps[1];
-
-            float tmp;
-
-            for (i = 0; i < n; i++) {
-
-                /* BEGIN main ufunc computation */
-                tmp = npy_half_to_float(*(npy_half *)in);
-                tmp /= 1 - tmp;
-                tmp = logf(tmp);
-                *((npy_half *)out) = npy_float_to_half(tmp);
-                /* END main ufunc computation */
-
-                in += in_step;
-                out += out_step;
-            }
-        }
-
 
         /*This gives pointers to the above functions*/
-        PyUFuncGenericFunction funcs[4] = {&half_float_logit,
-                                           &float_logit,
+        PyUFuncGenericFunction funcs[3] = {&float_logit,
                                            &double_logit,
                                            &long_double_logit};
 
-        static const char types[8] = {NPY_HALF, NPY_HALF,
-                                      NPY_FLOAT, NPY_FLOAT,
+        static const char types[6] = {NPY_FLOAT, NPY_FLOAT,
                                       NPY_DOUBLE, NPY_DOUBLE,
                                       NPY_LONGDOUBLE, NPY_LONGDOUBLE};
 
@@ -657,7 +627,11 @@ np.float64(0.0)
 >>> npufunc.logit(a)
 array([       -inf, -1.09861229,  0.        ,  1.09861229,         inf])
 
+.. note::
 
+   Supporting ``float16`` (half-precision) in custom ufuncs is more complex
+   due to its non-standard C representation and conversion requirements.
+   For most users, starting with ``float32`` and ``float64`` is recommended.
 
 .. _`sec:NumPy-many-arg`:
 
@@ -739,7 +713,6 @@ as well as all other properties of a ufunc.
         #include <Python.h>
         #include "numpy/ndarraytypes.h"
         #include "numpy/ufuncobject.h"
-        #include "numpy/halffloat.h"
         #include <math.h>
 
         /*
